@@ -54,22 +54,14 @@ export function Header() {
     };
 
     const render = (scrollPosition: number) => {
-      if (!isHome) {
-        logo.style.top = `${top}px`;
-        logo.style.transform = `translate3d(-50%, -50%, 0) scale(${mobile ? 0.78 : 1})`;
-        header.classList.add("site-header--solid");
-        header.classList.remove("site-header--overlay");
-        return;
-      }
-
       const raw = Math.min(1, Math.max(0, scrollPosition / range));
-      const progress = reducedMotion.matches ? 1 : raw * raw * (3 - 2 * raw);
-      const offset = (startCenter - top) * (1 - progress);
+      const progress = !isHome || reducedMotion.matches ? 1 : raw * raw * (3 - 2 * raw);
+      const center = startCenter + (top - startCenter) * progress;
       const scale = startScale + (endScale - startScale) * progress;
       const solid = progress > 0.82;
 
-      logo.style.top = `${top}px`;
-      logo.style.transform = `translate3d(-50%, -50%, 0) translate3d(0, ${offset}px, 0) scale(${scale})`;
+      logo.style.insetBlockStart = `${center}px`;
+      logo.style.setProperty("--wordmark-size-factor", String(scale));
       header.classList.toggle("site-header--solid", solid);
       header.classList.toggle("site-header--overlay", !solid);
 

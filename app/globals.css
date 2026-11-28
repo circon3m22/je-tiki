@@ -100,9 +100,9 @@ img { object-fit: cover; }
 .site-header--solid { background: oklch(0.976 0.006 87 / 0.96); backdrop-filter: blur(14px); }
 
 .wordmark { text-decoration: none; }
-.wordmark--morphing { position: fixed; z-index: 32; inset-block-start: 2.25rem; inset-inline-start: 50%; display: block; color: inherit; transform: translate3d(-50%, -50%, 0); transform-origin: center; backface-visibility: hidden; will-change: transform; }
-.site-header--home .wordmark--morphing { inset-block-start: 40svh; transform: translate3d(-50%, -50%, 0) scale(5.2); }
-.wordmark-logo { display: block; width: 7.25rem; height: auto; overflow: visible; }
+.wordmark--morphing { position: fixed; z-index: 32; inset-block-start: 2.25rem; inset-inline-start: 50%; display: block; color: inherit; transform: translate(-50%, -50%); }
+.site-header--home .wordmark--morphing { --wordmark-size-factor: 5.2; inset-block-start: 40svh; }
+.wordmark-logo { display: block; width: calc(7.25rem * var(--wordmark-size-factor, 1)); height: auto; overflow: visible; }
 
 .header-text-link, .cart-trigger {
   min-height: 2.5rem;
@@ -610,21 +610,34 @@ html:has(.product-page) { scrollbar-gutter: auto; }
   }
   .product-route-loading { color: var(--paper); }
   .product-overlay {
-    width: min(100%, var(--product-width), calc((100dvh - 2 * var(--product-dialog-gap)) * .75));
-    height: auto;
-    aspect-ratio: 3 / 4;
+    --product-photo-width: min(48vw, 30rem, calc((100dvh - 2 * var(--product-dialog-gap)) * .75));
+    width: min(100%, calc(var(--product-photo-width) + 33rem));
+    height: calc(var(--product-photo-width) * 4 / 3);
+    grid-template:
+      "gallery toolbar" auto
+      "gallery info" minmax(0, 1fr)
+      "gallery purchase" auto / var(--product-photo-width) minmax(0, 1fr);
     border-radius: .65rem;
     box-shadow: 0 1.25rem 5rem oklch(0 0 0 / .24);
   }
-  .product-content {
-    container-type: size;
-    scrollbar-gutter: auto;
-    scrollbar-width: none;
+  .product-layout, .product-content { display: contents; }
+  .product-toolbar { grid-area: toolbar; }
+  .product-gallery { grid-area: gallery; width: 100%; aspect-ratio: 3 / 4; }
+  .product-info {
+    grid-area: info;
+    min-height: 0;
+    width: 100%;
+    padding-block-start: .75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
   }
-  .product-gallery { width: min(100%, max(6rem, calc(100cqh - 7.5rem))); }
-  .product-info { padding-block-start: .75rem; }
-  .product-info h1 { font-size: clamp(1.75rem, 6.7cqw, 2.45rem); }
-  .product-content::-webkit-scrollbar { display: none; }
+  .product-info h1 { font-size: clamp(1.75rem, 3vw, 2.45rem); }
+  .product-purchase { grid-area: purchase; width: 100%; }
+  .product-purchase-price { font-size: clamp(1rem, 2vw, 1.45rem); }
+  .purchase-row .product-add-button { min-width: 6rem; padding-inline: .75rem; }
+  .product-status { grid-row: 2 / -1; grid-column: 1 / -1; }
   .product-gallery-viewport--swipe { overflow-x: hidden; }
   .gallery-pagination { display: none; }
   .gallery-step {
@@ -936,8 +949,7 @@ body:has(.admin-login) .site-footer { display: none; }
 
 @media (max-width: 48rem) {
   .site-header { position: fixed; min-height: 4rem; grid-template-columns: 1fr auto 1fr; }
-  .site-header--home .wordmark--morphing { inset-block-start: 36svh; transform: translate3d(-50%, -50%, 0) scale(2.45); }
-  .wordmark-logo { width: 7.25rem; }
+  .site-header--home .wordmark--morphing { --wordmark-size-factor: 2.45; inset-block-start: 36svh; }
   .desktop-catalog-link, .desktop-cart-trigger { display: none; }
   .mobile-catalog-link, .mobile-cart-trigger { display: grid; grid-row: 1; }
   .mobile-catalog-link { grid-column: 1; justify-self: start; }
@@ -1304,5 +1316,5 @@ html:has(.admin-app) { scroll-behavior: auto; }
   .hero { min-height: max(23rem, 100svh); }
   .hero-copy--centered { inset-block-start: 47%; }
   .hero-copy--centered .hero-link { margin-block-start: .6rem; }
-  .site-header--home .wordmark--morphing { inset-block-start: 30svh; transform: translate3d(-50%, -50%, 0) scale(2.6); }
+  .site-header--home .wordmark--morphing { --wordmark-size-factor: 2.6; inset-block-start: 30svh; }
 }
