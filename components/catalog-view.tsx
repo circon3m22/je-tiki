@@ -10,7 +10,6 @@ import { storefrontStorageKey } from "@/lib/site-content";
 import { mapSupabaseProduct } from "@/lib/supabase-product";
 
 const categoryOrder = ["Серьги", "Подвески", "Броши", "Браслеты", "Сувениры", "Для бизнеса"];
-const groupCollectionsOption = "sort:collection";
 const byName = new Intl.Collator("ru");
 const fallbackCollections = [
   { slug: "amur-rhythm", name: "В ритме Амура" },
@@ -85,7 +84,6 @@ function CatalogContent() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const selectedCollection = catalog?.collections.find(({ slug, name }) => slug === collection || name === collection);
-  const collectionName = selectedCollection?.name ?? (!catalog ? fallbackCollections.find(({ slug, name }) => slug === collection || name === collection)?.name : undefined);
   const categories = useMemo(() => {
     const available = new Set<string>(catalog?.products.map((product) => product.category));
     return [...categoryOrder.filter((name) => available.delete(name)), ...Array.from(available).sort(byName.compare)];
@@ -93,7 +91,7 @@ function CatalogContent() {
   const filtered = useMemo(() => catalog?.products.filter((product) =>
     (!category || product.category === category) &&
     (!collection || (selectedCollection ? belongsTo(product, selectedCollection) : product.collection === collection)),
-  ).sort((a, b) => Number(Boolean(b.image)) - Number(Boolean(a.image))) ?? [], [catalog, category, collection, selectedCollection]);
+  ) ?? [], [catalog, category, collection, selectedCollection]);
   const groups = useMemo(() => {
     if (!groupByCollection || collection || !catalog) return [{ name: "", items: filtered }];
     const remaining = new Set(filtered);
@@ -168,44 +166,21 @@ function CatalogContent() {
         <h1>Каталог</h1>
       </div>
       <div className="catalog-controls">
-        <div className="catalog-filter-group">
-          <span className="catalog-filter-label" id="catalog-categories">Категория</span>
-          <div className="category-filter" role="group" aria-labelledby="catalog-categories">
-            <button type="button" aria-pressed={!category} onClick={() => updateQuery({ category: "" })}>Все категории</button>
-            {categories.map((name) => (
-              <button type="button" key={name} aria-pressed={category === name} onClick={() => updateQuery({ category: name })}>{name}</button>
-            ))}
-          </div>
-          <select className="catalog-filter-select" aria-labelledby="catalog-categories" value={category} onChange={(event) => updateQuery({ category: event.target.value })}>
-            <option value="">Все категории</option>
-            {category && !categories.includes(category) && <option value={category}>{category}</option>}
-            {categories.map((name) => <option key={name} value={name}>{name}</option>)}
-          </select>
+        <div className="category-filter" role="group" aria-label="Типы товаров">
+          <button type="button" aria-pressed={!category} onClick={() => updateQuery({ category: "" })}>Все категории</button>
+          {categories.map((name) => (
+            <button type="button" key={name} aria-pressed={category === name} onClick={() => updateQuery({ category: name })}>{name}</button>
+          ))}
         </div>
-        <div className="catalog-filter-group">
-          <span className="catalog-filter-label" id="catalog-collections">Коллекция</span>
-          <div className="category-filter" role="group" aria-labelledby="catalog-collections">
-            <button type="button" aria-pressed={!collection && !groupByCollection} onClick={() => updateQuery({ collection: "", sort: "" })}>Все коллекции</button>
-            {collection && !selectedCollection && (
-              <button type="button" aria-pressed="true" onClick={() => updateQuery({ collection: "", sort: "" })}>{collectionName ?? "Коллекция недоступна"}</button>
-            )}
-            {catalog?.collections.map(({ slug, name }) => (
-              <button type="button" key={slug} aria-pressed={selectedCollection?.slug === slug} onClick={() => updateQuery({ collection: slug, sort: "" })}>{name}</button>
-            ))}
-            <button type="button" aria-pressed={groupByCollection && !collection} onClick={() => updateQuery({ collection: "", sort: groupByCollection && !collection ? "" : "collection" })}>По коллекциям</button>
-          </div>
-          <select className="catalog-filter-select" aria-labelledby="catalog-collections"
-            value={selectedCollection?.slug ?? (collection || (groupByCollection ? groupCollectionsOption : ""))}
-            onChange={(event) => {
-              const value = event.target.value;
-              updateQuery(value === groupCollectionsOption ? { collection: "", sort: "collection" } : { collection: value, sort: "" });
-            }}
-          >
-            <option value="">Все коллекции</option>
-            {collection && !selectedCollection && <option value={collection}>{collectionName ?? "Коллекция недоступна"}</option>}
-            {catalog?.collections.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}
-            <option value={groupCollectionsOption}>По коллекциям</option>
-          </select>
+        <div className="category-filter" role="group" aria-label="Коллекции">
+          <button type="button" aria-pressed={!collection && !groupByCollection} onClick={() => updateQuery({ collection: "", sort: "" })}>Все коллекции</button>
+          {collection && !selectedCollection && (
+            <button type="button" aria-pressed="true" onClick={() => updateQuery({ collection: "", sort: "" })}>{collection}</button>
+          )}
+          {catalog?.collections.map(({ slug, name }) => (
+            <button type="button" key={slug} aria-pressed={selectedCollection?.slug === slug} onClick={() => updateQuery({ collection: slug, sort: "" })}>{name}</button>
+          ))}
+          <button type="button" aria-pressed={groupByCollection && !collection} onClick={() => updateQuery({ collection: "", sort: groupByCollection && !collection ? "" : "collection" })}>По коллекциям</button>
         </div>
       </div>
 
