@@ -87,6 +87,7 @@ export function CartDrawer() {
   useEffect(() => {
     if (!isOpen) return;
     const frame = window.requestAnimationFrame(() => {
+      dialogRef.current?.scrollTo({ top: 0, behavior: "instant" });
       const target = checkout
         ? checkoutRef.current?.querySelector<HTMLInputElement>("input")
         : closeRef.current;
@@ -179,7 +180,7 @@ export function CartDrawer() {
       <aside
         ref={dialogRef}
         tabIndex={-1}
-        className="cart-drawer"
+        className={`cart-drawer${checkout ? "" : " cart-drawer--basket"}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="cart-title"
@@ -299,7 +300,10 @@ export function CartDrawer() {
                 <label className="radio-label"><input defaultChecked type="radio" name="shipping" value="cdek" />СДЭК</label>
                 <label className="radio-label"><input type="radio" name="shipping" value="post" />Почта России</label>
               </fieldset>
-              <label>Комментарий <span className="muted">(необязательно)</span><textarea maxLength={1000} name="comment" rows={3} placeholder="Пожелания к заказу" /></label>
+              <label>
+                <span>Комментарий <span className="muted">(необязательно)</span></span>
+                <textarea maxLength={1000} name="comment" rows={3} placeholder="Пожелания к заказу" />
+              </label>
             </div>
             <fieldset className="checkout-consents" disabled={submitting}>
               <legend>Согласия для оформления заказа</legend>

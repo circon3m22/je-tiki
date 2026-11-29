@@ -33,7 +33,7 @@ export function ProductCard({
   }
 
   return (
-    <article className="product-card" aria-hidden={duplicate || undefined}>
+    <article className={`product-card${quickAdd ? " product-card--quick-add" : ""}`} aria-hidden={duplicate || undefined}>
       <div className="product-media">
         <Link
           href={href}
@@ -87,23 +87,22 @@ export function ProductCard({
           {product.subtitle && <p>{product.subtitle}</p>}
         </div>
         <div className="product-actions">
-          {quickAdd && (
+          <p className="price">{formatPrice(product.price)}</p>
+          {quickAdd && (product.orderable ? (
             <button
               className="product-quick-add"
               type="button"
-              aria-label={product.orderable ? `Добавить «${product.name}» в корзину` : `«${product.name}» временно недоступно`}
-              title={product.orderable ? "Добавить в корзину" : "Временно недоступно"}
-              disabled={!product.orderable}
+              aria-label={`Добавить «${product.name}» в корзину`}
+              title="Добавить в корзину"
               tabIndex={duplicate ? -1 : undefined}
               onMouseDown={duplicate ? (event) => event.preventDefault() : undefined}
-              onClick={() => { if (product.orderable) addItem(product.slug); }}
+              onClick={() => addItem(product.slug)}
             >
               <svg aria-hidden="true" viewBox="0 0 24 24">
                 <path d="M12 5v14M5 12h14" />
               </svg>
             </button>
-          )}
-          <p className="price">{formatPrice(product.price)}</p>
+          ) : <span className="product-card-availability">Недоступно</span>)}
         </div>
       </div>
     </article>
