@@ -7,6 +7,7 @@ import { assetPath, storefrontImageUrl } from "@/lib/asset-path";
 import { availableProductSlug, productHref } from "@/lib/product-link";
 import { siteContentDefaults, siteContentFields, storefrontStorageKey, type SiteContentKey } from "@/lib/site-content";
 import { AdminPushSettings } from "@/components/admin-push-settings";
+import { BrandLogo } from "@/components/brand-logo";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { useModalFocus } from "@/lib/use-modal-focus";
 
@@ -360,7 +361,7 @@ export function AdminPanel() {
   if (authState === "loading") return <main id="main-content" className="admin-loading"><p>Загружаем панель управления…</p></main>;
   if (authState === "login") return (
     <main id="main-content" className="admin-login section-shell">
-      <p className="admin-login-brand">JE TIKI</p><h1>Вход в панель</h1>
+      <div className="admin-login-brand" role="img" aria-label="JE TIKI"><BrandLogo className="admin-brand-logo" /></div><h1>Вход в панель</h1>
       <form onSubmit={signIn}>
         <label>Логин<input required name="login" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} /></label>
         <label>Пароль<input required name="password" type="password" autoComplete="current-password" /></label>
@@ -374,7 +375,7 @@ export function AdminPanel() {
     <main id="main-content" className="admin-app">
       <header className="admin-masthead">
         <div className="admin-masthead-top">
-          <div className="admin-wordmark"><span>JE TIKI</span><span>Управление магазином</span></div>
+          <div className="admin-wordmark"><span className="admin-brand-mark" role="img" aria-label="JE TIKI"><BrandLogo className="admin-brand-logo" /></span><span>Управление магазином</span></div>
           <div className="admin-top-actions">
             <Link href="/" target="_blank" rel="noopener noreferrer">На сайт ↗</Link>
             <button type="button" className="text-button" disabled={busy} onClick={async () => { await supabase?.auth.signOut(); setAuthState("login"); }}>Выйти</button>

@@ -1349,8 +1349,9 @@ html:has(.admin-app) { scroll-behavior: auto; }
 .admin-app { display: block; color: var(--ink); background: var(--paper); }
 .admin-masthead { padding: 1.15rem var(--gutter) .7rem; border-block-end: 1px solid var(--line); }
 .admin-masthead-top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-block-end: .7rem; }
-.admin-wordmark { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .8rem; }
-.admin-wordmark > span:first-child { font: 400 1.85rem/1 var(--font-serif), serif; letter-spacing: .06em; white-space: nowrap; }
+.admin-wordmark { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .65rem; }
+.admin-brand-mark { display: block; flex-shrink: 0; }
+.admin-brand-logo { display: block; width: 7.25rem; height: auto; }
 .admin-wordmark > span:last-child { color: var(--ink-soft); font-size: .75rem; }
 .admin-top-actions { display: flex; align-items: center; gap: .85rem; flex-shrink: 0; font-size: .8rem; }
 .admin-top-actions a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: none; }
@@ -1410,7 +1411,8 @@ html:has(.admin-app) { scroll-behavior: auto; }
 .order-body :is(input, select) { border-color: var(--line); border-radius: var(--control-radius); background: var(--paper); }
 .order-body > .primary-button { justify-self: start; }
 .admin-login { padding-block: max(2rem, env(safe-area-inset-top)) 3rem; min-height: 100svh; display: grid; align-content: center; }
-.admin-login-brand { margin: 0 0 .8rem; font: 400 1.8rem/1 var(--font-serif), serif; letter-spacing: .08em; }
+.admin-login-brand { margin: 0 0 .8rem; }
+.admin-login-brand .admin-brand-logo { width: 11rem; }
 .admin-login h1 { margin-block-end: 1.5rem; }
 .admin-login form { gap: .85rem; }
 .admin-login label { font-size: .875rem; }
@@ -1419,7 +1421,7 @@ html:has(.admin-app) { scroll-behavior: auto; }
   .admin-masthead { padding-block-start: calc(.55rem + env(safe-area-inset-top)); }
   .admin-masthead-top { margin-block-end: .35rem; }
   .admin-wordmark { display: grid; gap: .15rem; }
-  .admin-wordmark > span:first-child { font-size: 1.6rem; }
+  .admin-wordmark .admin-brand-logo { width: 6rem; }
   .admin-wordmark > span:last-child { font-size: .65rem; }
   .admin-top-actions { gap: .6rem; }
   .admin-navigation, .admin-chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding: .2rem var(--gutter); scrollbar-width: none; }
