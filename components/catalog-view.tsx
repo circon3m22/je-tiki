@@ -42,6 +42,7 @@ function catalogProductType(product: Product): string {
     "браслеты": "Браслеты",
     "закладка": "Закладка",
     "сувенир": "Сувенир",
+    "аксессуар": "Аксессуар",
   };
   for (const value of [subtitle, name]) {
     const matches = [...new Set(words(value).map((word) => labels[word]).filter(Boolean))];
