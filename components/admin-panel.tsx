@@ -97,6 +97,9 @@ export function AdminPanel() {
   const [selectedProduct, setSelectedProduct] = useState<ProductRow | null>(null);
   const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
   const [productSearch, setProductSearch] = useState("");
+  const [productVisibilityFilter, setProductVisibilityFilter] = useState("all");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderFilter, setOrderFilter] = useState("all");
   const [productCollectionFilter, setProductCollectionFilter] = useState("all");
   const [productCategoryFilter, setProductCategoryFilter] = useState("all");
   const productEditorRef = useRef<HTMLDivElement>(null);
@@ -308,10 +311,30 @@ export function AdminPanel() {
     published: products.filter((product) => product.status === "published").length,
     lowStock: products.filter((product) => product.stock_quantity <= 2).length,
   }), [orders, products]);
+  const closedOrderStatuses = ["completed", "cancelled", "refunded"];
+  const activeOrders = orders.filter((order) => !closedOrderStatuses.includes(order.status));
+  const orderFilters = [
+    { value: "all", label: "Все заказы" },
+    { value: "active", label: "В работе" },
+    { value: "new", label: "Новые" },
+    { value: "closed", label: "Закрытые" },
+  ];
+  const orderQuery = orderSearch.trim().toLocaleLowerCase("ru");
+  const phoneQuery = orderQuery.replace(/\D/g, "");
+  const filteredOrders = orders.filter((order) => (
+    orderFilter === "all" ||
+    (orderFilter === "active" && !closedOrderStatuses.includes(order.status)) ||
+    (orderFilter === "new" && order.status === "new") ||
+    (orderFilter === "closed" && closedOrderStatuses.includes(order.status))
+  ) && (!orderQuery ||
+    [order.order_number, order.customer_name, order.customer_phone].some((value) => (value ?? "").toLocaleLowerCase("ru").includes(orderQuery)) ||
+    (phoneQuery.length >= 3 && /^[+\d\s()-]+$/.test(orderQuery) && (order.customer_phone ?? "").replace(/\D/g, "").includes(phoneQuery))
+  ));
   const filteredProducts = useMemo(() => [...products]
     .filter((product) => product.name.toLocaleLowerCase("ru").includes(productSearch.trim().toLocaleLowerCase("ru")))
     .filter((product) => productCollectionFilter === "all" || product.collection_id === productCollectionFilter)
     .filter((product) => productCategoryFilter === "all" || product.category_id === productCategoryFilter)
+    .filter((product) => productVisibilityFilter === "all" || (productVisibilityFilter === "published" ? product.status === "published" : product.status !== "published"))
     .sort((left, right) => {
       const leftCollection = collections.find((item) => item.id === left.collection_id);
       const rightCollection = collections.find((item) => item.id === right.collection_id);
@@ -320,7 +343,13 @@ export function AdminPanel() {
       const leftCategory = categories.find((item) => item.id === left.category_id)?.name ?? "";
       const rightCategory = categories.find((item) => item.id === right.category_id)?.name ?? "";
       return leftCategory.localeCompare(rightCategory, "ru") || left.name.localeCompare(right.name, "ru");
-    }), [categories, collections, productCategoryFilter, productCollectionFilter, productSearch, products]);
+    }), [categories, collections, productCategoryFilter, productCollectionFilter, productSearch, productVisibilityFilter, products]);
+
+  function changeSection(next: Section) {
+    setSection(next);
+    setError("");
+    setMessage("");
+  }
 
   function openProduct(product: ProductRow) {
     setError("");
@@ -331,7 +360,7 @@ export function AdminPanel() {
   if (authState === "loading") return <main id="main-content" className="admin-loading"><p>Загружаем панель управления…</p></main>;
   if (authState === "login") return (
     <main id="main-content" className="admin-login section-shell">
-      <h1>Вход в панель JE TIKI</h1>
+      <p className="admin-login-brand">JE TIKI</p><h1>Вход в панель</h1>
       <form onSubmit={signIn}>
         <label>Логин<input required name="login" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} /></label>
         <label>Пароль<input required name="password" type="password" autoComplete="current-password" /></label>
@@ -343,49 +372,79 @@ export function AdminPanel() {
 
   return (
     <main id="main-content" className="admin-app">
-      <aside className="admin-sidebar">
-        <div className="admin-brand"><span>JE TIKI</span><h1>Управление магазином</h1></div>
-        <nav aria-label="Разделы панели">{nav.map((group) => <div className="admin-nav-group" key={group.label}>
-          <p>{group.label}</p>
-          <div className="admin-nav-items">{group.items.map((item) => <button key={item.id}
-            aria-current={section === item.id ? "page" : undefined} disabled={busy} onClick={() => {
-              setSection(item.id); setError(""); setMessage("");
-            }}>{item.label}</button>)}</div>
-        </div>)}</nav>
-        <div className="admin-sidebar-actions">
-          <Link href="/" target="_blank" rel="noopener noreferrer">Открыть сайт</Link>
-          <button className="admin-signout" onClick={async () => { await supabase?.auth.signOut(); setAuthState("login"); }}>Выйти</button>
+      <header className="admin-masthead">
+        <div className="admin-masthead-top">
+          <div className="admin-wordmark"><span>JE TIKI</span><span>Управление магазином</span></div>
+          <div className="admin-top-actions">
+            <Link href="/" target="_blank" rel="noopener noreferrer">На сайт ↗</Link>
+            <button type="button" className="text-button" disabled={busy} onClick={async () => { await supabase?.auth.signOut(); setAuthState("login"); }}>Выйти</button>
+          </div>
         </div>
-      </aside>
+        <nav className="category-filter admin-navigation" aria-label="Разделы панели">
+          {nav.flatMap((group) => group.items).map((item) => (
+            <button type="button" key={item.id} aria-current={section === item.id ? "page" : undefined}
+              aria-pressed={section === item.id} disabled={busy} onClick={() => changeSection(item.id)}>
+              {item.label}{item.id === "orders" && stats.newOrders > 0 && <span className="admin-nav-count">{stats.newOrders}</span>}
+            </button>
+          ))}
+        </nav>
+      </header>
       <div className="admin-workspace">
-        <header className="admin-toolbar"><h2>{nav.flatMap((group) => group.items).find((item) => item.id === section)?.label}</h2><button className="secondary-button" disabled={busy} onClick={() => void refreshData()}>Обновить</button></header>
+        <header className="admin-toolbar">
+          <h1>{nav.flatMap((group) => group.items).find((item) => item.id === section)?.label}</h1>
+          <div className="admin-toolbar-actions">
+            {section === "products" && <button type="button" className="primary-button" disabled={busy} onClick={() => openProduct(emptyProduct)}>+ Товар</button>}
+            <button type="button" className="secondary-button" disabled={busy} onClick={() => void refreshData()}>{busy ? "Подождите…" : "Обновить"}</button>
+          </div>
+        </header>
         {!mobileEditorOpen && (message || error) && <div className={error ? "admin-alert error" : "admin-alert"} role={error ? "alert" : "status"}>{error || message}</div>}
 
         {section === "dashboard" && <section className="admin-section">
-          <AdminPushSettings />
+          <div className="admin-quick-actions">
+            <button type="button" className="primary-button" disabled={busy} onClick={() => { changeSection("products"); openProduct(emptyProduct); }}>+ Добавить товар</button>
+            <button type="button" className="secondary-button" disabled={busy} onClick={() => { setOrderFilter("active"); setOrderSearch(""); changeSection("orders"); }}>Заказы в работе · {activeOrders.length}</button>
+          </div>
           <div className="admin-stats">
-            <article><span>Активные заказы</span><strong>{stats.newOrders}</strong></article>
+            <article><span>Заказы в работе</span><strong>{activeOrders.length}</strong></article>
             <article><span>Оплачено</span><strong>{money(stats.revenue)}</strong></article>
             <article><span>Опубликовано</span><strong>{stats.published}</strong></article>
             <article><span>Остаток ≤ 2</span><strong>{stats.lowStock}</strong></article>
           </div>
-          <div className="admin-section-heading"><h3>Последние заказы</h3><button className="text-button" onClick={() => setSection("orders")}>Все заказы</button></div>
+          <div className="admin-section-heading"><h3>Последние заказы</h3><button className="text-button" onClick={() => { setOrderFilter("all"); setOrderSearch(""); changeSection("orders"); }}>Все заказы</button></div>
           <OrderList orders={orders.slice(0, 5)} onSave={async (order) => run(() => supabase!.from("orders").update({ status: order.status, payment_status: order.payment_status, shipping_status: order.shipping_status, tracking_number: order.tracking_number, tracking_url: order.tracking_url }).eq("id", order.id), "Заказ обновлён.")} busy={busy} />
+          <AdminPushSettings />
         </section>}
 
         {section === "orders" && <section className="admin-section">
-          <OrderList orders={orders} onSave={async (order) => run(() => supabase!.from("orders").update({ status: order.status, payment_status: order.payment_status, shipping_status: order.shipping_status, tracking_number: order.tracking_number, tracking_url: order.tracking_url }).eq("id", order.id), "Заказ обновлён.")} busy={busy} />
+          <div className="admin-order-filters">
+            <label className="admin-search"><span className="sr-only">Поиск заказов</span><input type="search" value={orderSearch} onChange={(event) => setOrderSearch(event.target.value)} placeholder="Номер заказа, имя или телефон" /></label>
+            <div className="category-filter admin-chips" role="group" aria-label="Статус заказа">
+              {orderFilters.map(({ value, label }) => <button type="button" key={value} aria-pressed={orderFilter === value} onClick={() => setOrderFilter(value)}>{label}</button>)}
+            </div>
+            <p className="admin-product-count">Показано: {filteredOrders.length} из {orders.length}</p>
+          </div>
+          {!filteredOrders.length && orders.length > 0 ? <p className="admin-empty">Нет заказов по выбранным фильтрам.</p> : <OrderList orders={filteredOrders} onSave={async (order) => run(() => supabase!.from("orders").update({ status: order.status, payment_status: order.payment_status, shipping_status: order.shipping_status, tracking_number: order.tracking_number, tracking_url: order.tracking_url }).eq("id", order.id), "Заказ обновлён.")} busy={busy} />}
         </section>}
 
-        {section === "products" && <section className="admin-section admin-split">
-          <div className="admin-list">
-            <button className="admin-add" disabled={busy} onClick={() => openProduct(emptyProduct)}>+ Добавить товар</button>
-            <div className="admin-product-filters">
-              <label>Поиск по названию<input type="search" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Например, браслет" /></label>
-              <label>Коллекция<select value={productCollectionFilter} onChange={(event) => setProductCollectionFilter(event.target.value)}><option value="all">Все коллекции</option>{collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}</select></label>
-              <label>Вид товара<select value={productCategoryFilter} onChange={(event) => setProductCategoryFilter(event.target.value)}><option value="all">Все виды</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+        {section === "products" && <section className={`admin-section admin-split${selectedProduct ? " has-editor" : ""}`}>
+          <div className="admin-product-filters">
+            <label className="admin-search"><span className="sr-only">Поиск по названию</span><input type="search" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Найти товар по названию" /></label>
+            <div className="category-filter admin-chips" role="group" aria-label="Тип товара">
+              <button type="button" aria-pressed={productCategoryFilter === "all"} onClick={() => setProductCategoryFilter("all")}>Все типы</button>
+              {categories.map((category) => <button type="button" key={category.id} aria-pressed={productCategoryFilter === category.id} onClick={() => setProductCategoryFilter(category.id)}>{category.name}</button>)}
             </div>
-            <p className="admin-product-count">Показано: {filteredProducts.length}</p>
+            <div className="category-filter admin-chips" role="group" aria-label="Коллекция">
+              <button type="button" aria-pressed={productCollectionFilter === "all"} onClick={() => setProductCollectionFilter("all")}>Все коллекции</button>
+              {collections.map((collection) => <button type="button" key={collection.id} aria-pressed={productCollectionFilter === collection.id} onClick={() => setProductCollectionFilter(collection.id)}>{collection.name}</button>)}
+            </div>
+            <div className="admin-filter-bottom">
+              <div className="category-filter admin-chips" role="group" aria-label="Видимость товара">
+                {[{ value: "all", label: "Все товары" }, { value: "published", label: "На сайте" }, { value: "hidden", label: "Скрытые" }].map(({ value, label }) => <button type="button" key={value} aria-pressed={productVisibilityFilter === value} onClick={() => setProductVisibilityFilter(value)}>{label}</button>)}
+              </div>
+              <p className="admin-product-count">Показано: {filteredProducts.length} из {products.length}</p>
+            </div>
+          </div>
+          <div className="admin-list">
             {!filteredProducts.length && <p className="admin-empty">Товары не найдены.</p>}
             {filteredProducts.map((product) => {
               const cover = images.find((image) => image.product_id === product.id);
@@ -397,6 +456,7 @@ export function AdminPanel() {
                 <span>
                   <strong>{product.name}</strong>
                   <small>{money(product.price)} · {product.stock_quantity} шт.</small>
+                   <small>{collections.find((item) => item.id === product.collection_id)?.name ?? "Без коллекции"}</small>
                   <span className={`admin-visibility${visible ? " visible" : ""}`}>{visible ? "На сайте" : "Скрыт"}</span>
                 </span>
               </button>;
@@ -497,7 +557,7 @@ function ProductEditor({
   onUpdateImage: (image: ImageRow, patch: Partial<ImageRow>) => Promise<void>;
   onDeleteImage: (image: ImageRow) => Promise<void>;
 }) {
-  if (!value) return <div className="admin-editor admin-product-editor admin-empty">Выберите товар или добавьте новый.</div>;
+  if (!value) return null;
   const product = value;
   const set = <K extends keyof ProductRow>(key: K, next: ProductRow[K]) => onChange({ ...product, [key]: next });
   const visible = product.status === "published";
@@ -514,7 +574,7 @@ function ProductEditor({
     <header className="admin-product-editor-header">
       <button data-modal-initial-focus type="button" className="admin-product-editor-back" disabled={busy} onClick={onClose}
         aria-label="Вернуться к списку товаров">←</button>
-      <h3 id="admin-product-title">{product.id ? "Карточка товара" : "Новый товар"}</h3>
+      <h3 id="admin-product-title">{product.id ? product.name || "Карточка товара" : "Новый товар"}</h3>
     </header>
 
     {mobile && (message || error) && <div className={error ? "admin-alert error" : "admin-alert"}
