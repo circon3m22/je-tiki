@@ -83,7 +83,6 @@ function CatalogContent() {
   const [refreshing, setRefreshing] = useState(remoteCatalogConfigured && cachedCatalog === null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [layout, setLayout] = useState<"editorial" | "grid">("grid");
   const selectedCollection = catalog?.collections.find(({ slug, name }) => slug === collection || name === collection);
   const categories = useMemo(() => {
     const available = new Set<string>(catalog?.products.map((product) => product.category));
@@ -167,36 +166,21 @@ function CatalogContent() {
         <h1>Каталог</h1>
       </div>
       <div className="catalog-controls">
-        <div className="category-filter" role="group" aria-label="Категории">
+        <div className="category-filter" role="group" aria-label="Типы товаров">
           <button type="button" aria-pressed={!category} onClick={() => updateQuery({ category: "" })}>Все категории</button>
           {categories.map((name) => (
             <button type="button" key={name} aria-pressed={category === name} onClick={() => updateQuery({ category: name })}>{name}</button>
           ))}
         </div>
-        <div className="catalog-view-controls">
-          <label className="catalog-select">
-            <span>Коллекция</span>
-            <select value={selectedCollection?.slug ?? collection} onChange={(event) => updateQuery({ collection: event.target.value })}>
-              <option value="">Все коллекции</option>
-              {collection && !selectedCollection && <option value={collection}>{collection}</option>}
-              {catalog?.collections.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}
-            </select>
-          </label>
-          <label className="catalog-select">
-            <span>Порядок</span>
-            <select value={groupByCollection ? "collection" : ""} onChange={(event) => updateQuery({ sort: event.target.value })}>
-              <option value="">Обычный</option>
-              <option value="collection">По коллекциям</option>
-            </select>
-          </label>
-          <div className="catalog-layout-switch" role="group" aria-label="Вид каталога">
-            <button type="button" aria-label="Свободное расположение" title="Свободное расположение" aria-pressed={layout === "editorial"} onClick={() => setLayout("editorial")}>
-              <svg aria-hidden="true" viewBox="0 0 18 18"><rect x="1.5" y="1.5" width="6" height="8" /><rect x="10.5" y="1.5" width="6" height="5" /><rect x="1.5" y="12" width="6" height="4.5" /><rect x="10.5" y="9" width="6" height="7.5" /></svg>
-            </button>
-            <button type="button" aria-label="Ровная сетка" title="Ровная сетка" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>
-              <svg aria-hidden="true" viewBox="0 0 18 18"><rect x="1.5" y="1.5" width="6" height="6" /><rect x="10.5" y="1.5" width="6" height="6" /><rect x="1.5" y="10.5" width="6" height="6" /><rect x="10.5" y="10.5" width="6" height="6" /></svg>
-            </button>
-          </div>
+        <div className="category-filter" role="group" aria-label="Коллекции">
+          <button type="button" aria-pressed={!collection && !groupByCollection} onClick={() => updateQuery({ collection: "", sort: "" })}>Все коллекции</button>
+          {collection && !selectedCollection && (
+            <button type="button" aria-pressed="true" onClick={() => updateQuery({ collection: "", sort: "" })}>{collection}</button>
+          )}
+          {catalog?.collections.map(({ slug, name }) => (
+            <button type="button" key={slug} aria-pressed={selectedCollection?.slug === slug} onClick={() => updateQuery({ collection: slug, sort: "" })}>{name}</button>
+          ))}
+          <button type="button" aria-pressed={groupByCollection && !collection} onClick={() => updateQuery({ collection: "", sort: groupByCollection && !collection ? "" : "collection" })}>По коллекциям</button>
         </div>
       </div>
 
@@ -215,12 +199,12 @@ function CatalogContent() {
             {filtered.length === 0 ? (
               <div className="catalog-empty">
                 <p>{category || collection ? "По выбранным фильтрам ничего не найдено." : "В каталоге пока нет изделий."}</p>
-                {(category || collection) && <button type="button" className="secondary-button" onClick={() => updateQuery({ category: "", collection: "" })}>Сбросить фильтры</button>}
+                {(category || collection) && <button type="button" className="secondary-button" onClick={() => updateQuery({ category: "", collection: "", sort: "" })}>Сбросить фильтры</button>}
               </div>
             ) : groups.map(({ name, items }, groupIndex) => (
               <div className="catalog-group" key={name}>
                 {name && <h2>{name}</h2>}
-                <div className={`catalog-grid catalog-grid--${layout === "grid" ? "uniform" : "editorial"}`}>
+                <div className="catalog-grid catalog-grid--uniform">
                   {items.map((product, index) => (
                     <ProductCard key={product.slug} product={{ ...product, subtitle: catalogProductType(product) }} priority={groupIndex === 0 && index < 2} quickAdd catalogQuery={productQuery.toString()} />
                   ))}
