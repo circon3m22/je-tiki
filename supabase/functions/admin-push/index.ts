@@ -20,7 +20,13 @@ export default {
     if (!admin) return Response.json({ error: "forbidden" }, { status: 403 });
 
     let payload: AdminAction;
-    try { payload = await req.json() as AdminAction; }
+    try {
+      const body: unknown = await req.json();
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return Response.json({ error: "invalid_json" }, { status: 400 });
+      }
+      payload = body as AdminAction;
+    }
     catch { return Response.json({ error: "invalid_json" }, { status: 400 }); }
 
     if (payload.action === "settings") {

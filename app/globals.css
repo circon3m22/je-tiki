@@ -1443,3 +1443,10 @@ html:has(.admin-app) { scroll-behavior: auto; }
   .admin-stats article { min-height: 5.2rem; }
   .admin-order-filters .admin-chips { width: auto; }
 }
+.home-catalog-status {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding-block: clamp(2rem, 6vw, 5rem);
+  text-align: center;
+}

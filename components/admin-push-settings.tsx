@@ -21,7 +21,7 @@ async function getServiceWorker() {
 }
 
 export function AdminPushSettings() {
-  const supabase = getSupabaseBrowserClient();
+  const supabase = getSupabaseBrowserClient("admin");
   const [state, setState] = useState<PushState>("checking");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");

@@ -28,14 +28,16 @@ export function CartDrawer() {
   const [checkout, setCheckout] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  const [catalogProducts, setCatalogProducts] = useState<Product[]>(products);
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>(supabase ? [] : products);
   const [catalogReady, setCatalogReady] = useState(!supabase);
   const [checkingCheckout, setCheckingCheckout] = useState(false);
+  const [checkoutRetry, setCheckoutRetry] = useState(0);
   const [legalDocumentsPublished, setLegalDocumentsPublished] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const checkoutRef = useRef<HTMLFormElement>(null);
   const submittingRef = useRef(false);
+  const checkoutAttempt = useRef<{ payload: string; id: string } | null>(null);
   const dismissCart = useCallback(() => {
     if (!submittingRef.current) closeCart();
   }, [closeCart]);
@@ -76,7 +78,7 @@ export function CartDrawer() {
       setCheckingCheckout(false);
     })();
     return () => { active = false; };
-  }, [isOpen, supabase]);
+  }, [checkoutRetry, isOpen, supabase]);
 
   useEffect(() => {
     if (!present) { setCheckout(false); setSubmitError(""); }
@@ -112,19 +114,26 @@ export function CartDrawer() {
     let data: OrderResponse | null = null;
     let error: unknown = null;
     try {
+      const body = {
+        customer_name: form.get("name"),
+        customer_phone: form.get("phone"),
+        customer_email: form.get("email"),
+        shipping_city: form.get("city"),
+        shipping_address: form.get("address"),
+        shipping_method: form.get("shipping"),
+        comment: form.get("comment") || null,
+        offer_accepted: form.get("offer_accepted") === "on",
+        personal_data_consent: form.get("personal_data_consent") === "on",
+        expected_lines: Object.fromEntries(lines.map(({ slug, quantity }) => [slug, quantity])),
+        expected_total: total,
+      };
+      const payload = JSON.stringify(body);
+      if (checkoutAttempt.current?.payload !== payload) {
+        checkoutAttempt.current = { payload, id: crypto.randomUUID() };
+      }
       await prepareCheckout();
       const result = await supabase.functions.invoke("create-order", {
-        body: {
-          customer_name: form.get("name"),
-          customer_phone: form.get("phone"),
-          customer_email: form.get("email"),
-          shipping_city: form.get("city"),
-          shipping_address: form.get("address"),
-          shipping_method: form.get("shipping"),
-          comment: form.get("comment") || null,
-          offer_accepted: form.get("offer_accepted") === "on",
-          personal_data_consent: form.get("personal_data_consent") === "on",
-        },
+        body: { ...body, checkout_request_id: checkoutAttempt.current.id },
       });
       data = result.data as OrderResponse | null;
       error = result.error;
@@ -138,10 +147,16 @@ export function CartDrawer() {
     submittingRef.current = false;
     setSubmitting(false);
     if (error || !data?.order_number) {
-      const code = data?.error;
+      const code = data?.error ?? (error instanceof Error ? error.message : undefined);
+      const cartChanged = code === "empty_cart" || code === "stock_changed" || code === "cart_changed";
+      if (cartChanged || code === "price_changed" || code === "legal_documents_unavailable") {
+        setCheckoutRetry((value) => value + 1);
+      }
       setSubmitError(
-        code === "empty_cart" || code === "stock_changed"
+        cartChanged
           ? "Состав корзины изменился. Вернитесь в корзину, проверьте товары и попробуйте ещё раз."
+          : code === "price_changed"
+            ? "Стоимость заказа изменилась. Проверьте новую сумму перед подтверждением."
           : code === "invalid_checkout"
             ? "Проверьте контактные данные и отметьте оба согласия."
           : code === "legal_documents_unavailable"
@@ -153,6 +168,7 @@ export function CartDrawer() {
 
     const orderNumber = data.order_number as string;
 
+    checkoutAttempt.current = null;
     clearCart();
     closeCart();
     router.push(`/order/success?number=${encodeURIComponent(orderNumber)}`);
@@ -240,10 +256,12 @@ export function CartDrawer() {
 
             {lines.length > 0 && (
               <div className="drawer-summary">
-                {subtotal > 0 && remaining > 0 && <p className="shipping-note">До бесплатной доставки осталось {formatPrice(remaining)}</p>}
-                <div className="summary-row"><span>Товары</span><span>{formatPrice(subtotal)}</span></div>
-                <div className="summary-row"><span>Доставка</span><span>{shipping === 0 ? "Бесплатно" : formatPrice(shipping)}</span></div>
-                <div className="summary-row total"><span>Итого</span><span>{formatPrice(total)}</span></div>
+                {catalogReady && !checkingCheckout && items.length > 0 && <>
+                  {remaining > 0 && <p className="shipping-note">До бесплатной доставки осталось {formatPrice(remaining)}</p>}
+                  <div className="summary-row"><span>Товары</span><span>{formatPrice(subtotal)}</span></div>
+                  <div className="summary-row"><span>Доставка</span><span>{shipping === 0 ? "Бесплатно" : formatPrice(shipping)}</span></div>
+                  <div className="summary-row total"><span>Итого</span><span>{formatPrice(total)}</span></div>
+                </>}
                 {!checkoutAvailable && (
                   <p id="checkout-unavailable" className="checkout-unavailable" role="status">
                     {checkingCheckout ? "Проверяем наличие и условия заказа…" : "Оформление заказов временно недоступно. Корзина сохранится на этом устройстве."}
@@ -305,13 +323,13 @@ export function CartDrawer() {
               </div>
             </fieldset>
             <div className="checkout-total">
-              <div><span>К оплате</span><strong>{formatPrice(total)}</strong></div>
+              <div aria-live="polite"><span>К оплате</span><strong>{catalogReady && !checkingCheckout ? formatPrice(total) : "Уточняем…"}</strong></div>
               <p>После заказа мы свяжемся с вами и согласуем удобный пункт выдачи.</p>
             </div>
             <p className="form-error" role="alert">{submitError}</p>
             <div className="checkout-actions">
               <button className="secondary-button" type="button" disabled={submitting} onClick={() => setCheckout(false)}>Назад к корзине</button>
-              <button className="primary-button" type="submit" disabled={submitting}>
+              <button className="primary-button" type="submit" disabled={submitting || !checkoutAvailable || checkoutBlocked}>
                 {submitting ? "Оформляем заказ…" : "Подтвердить заказ"}
               </button>
             </div>

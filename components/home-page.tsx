@@ -10,6 +10,7 @@ import { ProductCard } from "@/components/product-card";
 import { heroImage, products, silverImage, woodImage } from "@/lib/products";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { mapSupabaseProduct } from "@/lib/supabase-product";
+import { storefrontStorageKey } from "@/lib/site-content";
 import { assetPath, storefrontImageUrl } from "@/lib/asset-path";
 
 const collectionFallbacks: HomeCollection[] = [
@@ -47,36 +48,61 @@ export function HomePage() {
   const hero = useSiteContent("hero");
   const intro = useSiteContent("home_intro");
   const about = useSiteContent("about");
-  const [liveCollections, setLiveCollections] = useState<HomeCollection[]>(collectionFallbacks);
-  const [liveFeatured, setLiveFeatured] = useState<ReturnType<typeof mapSupabaseProduct>[]>(featuredFallbacks);
+  const supabase = getSupabaseBrowserClient();
+  const [liveCollections, setLiveCollections] = useState<HomeCollection[]>(supabase ? [] : collectionFallbacks);
+  const [liveFeatured, setLiveFeatured] = useState<ReturnType<typeof mapSupabaseProduct>[]>(supabase ? [] : featuredFallbacks);
+  const [catalogState, setCatalogState] = useState<"loading" | "ready" | "error">(supabase ? "loading" : "ready");
+  const [retry, setRetry] = useState(0);
+
   useEffect(() => {
-    const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
-    void Promise.all([
-      supabase.from("collections").select("id,slug,name,description,hero_image_url,sort_order").eq("published", true).order("sort_order"),
-      supabase.from("products").select("slug,name,subtitle,description,price,orderable,featured,stock_quantity,material,wood_type,metal,dimensions,care,collection_id,categories(name),collections:collections!products_collection_id_fkey(slug,name),product_images(storage_path,external_url,sort_order)").eq("status", "published"),
-    ]).then(([collectionResult, productResult]) => {
-      const mappedProducts = (productResult.data ?? []).map((row) => ({
+    const client = supabase;
+    let active = true;
+    let request = 0;
+
+    async function refresh() {
+      const current = ++request;
+      const [collectionResult, productResult] = await Promise.all([
+        client.from("collections").select("id,slug,name,description,hero_image_url,sort_order").eq("published", true).order("sort_order").order("slug"),
+        client.from("products").select("slug,name,subtitle,description,price,orderable,featured,stock_quantity,material,wood_type,metal,dimensions,care,collection_id,categories(name),collections:collections!products_collection_id_fkey(slug,name),product_images(storage_path,external_url,sort_order)").eq("status", "published").order("slug"),
+      ]);
+      if (!active || current !== request) return;
+      if (collectionResult.error || productResult.error) {
+        setCatalogState((state) => state === "ready" ? state : "error");
+        return;
+      }
+
+      const mappedProducts = productResult.data.map((row) => ({
         collectionId: row.collection_id,
         featured: row.featured,
         product: mapSupabaseProduct(row, products.find((product) => product.slug === row.slug)),
       }));
-      if (!productResult.error && productResult.data) {
-        const featured = mappedProducts.filter((item) => item.featured).map((item) => item.product).slice(0, 5);
-        setLiveFeatured(featured);
-      }
-      if (!collectionResult.error && !productResult.error && collectionResult.data) {
-        setLiveCollections(collectionResult.data.map((collection) => ({
-          id: collection.id,
-          slug: collection.slug,
-          name: collection.name,
-          description: collection.description ?? "",
-          heroImage: collection.hero_image_url ? storefrontImageUrl(collection.hero_image_url) : (collectionFallbacks.find(({ slug }) => slug === collection.slug)?.heroImage ?? heroImage),
-          products: mappedProducts.filter((item) => item.collectionId === collection.id).map((item) => item.product),
-        })));
-      }
-    });
-  }, []);
+      const publishedCollections = new Set(collectionResult.data.map(({ id }) => id));
+      setLiveFeatured(mappedProducts.filter((item) => item.featured && publishedCollections.has(item.collectionId)).map((item) => item.product).slice(0, 5));
+      setLiveCollections(collectionResult.data.map((collection) => ({
+        id: collection.id,
+        slug: collection.slug,
+        name: collection.name,
+        description: collection.description ?? "",
+        heroImage: collection.hero_image_url ? storefrontImageUrl(collection.hero_image_url) : (collectionFallbacks.find(({ slug }) => slug === collection.slug)?.heroImage ?? heroImage),
+        products: mappedProducts.filter((item) => item.collectionId === collection.id).map((item) => item.product),
+      })));
+      setCatalogState("ready");
+    }
+
+    function onStorage(event: StorageEvent) {
+      if (event.key === storefrontStorageKey) void refresh();
+    }
+
+    void refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [retry, supabase]);
   return (
     <main id="main-content" className={hero ? undefined : "home-without-hero"}>
       {hero && <section className="hero">
@@ -110,6 +136,14 @@ export function HomePage() {
           </div>
         </div>
       </section>}
+
+      {catalogState !== "ready" && <div className="section-shell home-catalog-status">
+        <p role="status">{catalogState === "loading" ? "Загружаем коллекции…" : "Не удалось загрузить коллекции."}</p>
+        {catalogState === "error" && <button type="button" className="secondary-button" onClick={() => {
+          setCatalogState("loading");
+          setRetry((value) => value + 1);
+        }}>Повторить</button>}
+      </div>}
 
       {liveCollections.length > 0 && <section className="collection-stories" aria-labelledby="collections-title">
         <div className="collection-heading section-shell" data-reveal>

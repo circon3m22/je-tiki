@@ -90,12 +90,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     async function connectCart() {
       const { data: sessionData } = await client.auth.getSession();
-      let user = sessionData.session?.user;
-      if (!user) {
-        const { data, error } = await client.auth.signInAnonymously();
-        if (error || !data.user) return;
-        user = data.user;
-      }
+      const user = sessionData.session?.user;
+      if (!user || !active) return;
 
       const { data: existing, error: readError } = await client
         .from("carts")
@@ -224,7 +220,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (!currentLines.length) throw new Error("empty_cart");
 
       await saveCartLines(supabase, cart.id, currentLines);
+      remoteCartId.current = cart.id;
       syncedLines.current = currentLines;
+      setRemoteReady(true);
     } finally {
       syncingCheckout.current = false;
     }

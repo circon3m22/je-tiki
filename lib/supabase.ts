@@ -1,25 +1,28 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-let browserClient: SupabaseClient | null | undefined;
+const browserClients: Partial<Record<"storefront" | "admin", SupabaseClient | null>> = {};
 
-export function getSupabaseBrowserClient() {
-  if (browserClient !== undefined) return browserClient;
+export function getSupabaseBrowserClient(scope: "storefront" | "admin" = "storefront") {
+  if (browserClients[scope] !== undefined) return browserClients[scope];
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
   if (!url || !publishableKey) {
-    browserClient = null;
-    return browserClient;
+    browserClients[scope] = null;
+    return null;
   }
 
-  browserClient = createClient(url, publishableKey, {
+  const client = createClient(url, publishableKey, {
     auth: {
+      // Keep the existing session key for administrators.
+      ...(scope === "storefront" && { storageKey: "je-tiki-storefront-auth" }),
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: false,
     },
   });
 
-  return browserClient;
+  browserClients[scope] = client;
+  return client;
 }

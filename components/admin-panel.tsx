@@ -82,7 +82,7 @@ const shippingStatusOptions = [
 ];
 
 export function AdminPanel() {
-  const supabase = getSupabaseBrowserClient();
+  const supabase = getSupabaseBrowserClient("admin");
   const [authState, setAuthState] = useState<"loading" | "login" | "ready">("loading");
   const [section, setSection] = useState<Section>("dashboard");
   const [busy, setBusy] = useState(false);
