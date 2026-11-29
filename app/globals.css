@@ -598,6 +598,53 @@ html:has(.product-page) { scrollbar-gutter: auto; }
 .product-load-error { display: grid; justify-items: center; gap: 1rem; max-width: 28rem; padding: 1.5rem; text-align: center; }
 .product-load-error p { margin: 0; }
 
+/* Full-bleed product photography on mobile; keep the close control over the image. */
+@media not all and (min-width: 49rem) and (pointer: fine) {
+  .product-overlay {
+    position: relative;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .product-toolbar {
+    position: absolute;
+    z-index: 5;
+    inset-block-start: 0;
+    inset-inline: 0;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: calc(.5rem + env(safe-area-inset-top, 0px)) max(.75rem, env(safe-area-inset-right, 0px)) 0 max(.75rem, env(safe-area-inset-left, 0px));
+    pointer-events: none;
+  }
+  .product-toolbar .overlay-close {
+    flex: none;
+    pointer-events: auto;
+    background: rgb(0 0 0 / .48);
+    color: #fff;
+  }
+  .product-toolbar .overlay-close:hover,
+  .product-toolbar .overlay-close:focus-visible {
+    background: rgb(0 0 0 / .72);
+    color: #fff;
+  }
+  .product-toolbar .overlay-close:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+  .product-content {
+    min-width: 0;
+    scrollbar-gutter: auto;
+    scrollbar-width: none;
+  }
+  .product-content::-webkit-scrollbar { display: none; }
+  .product-gallery {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    aspect-ratio: 3 / 4;
+  }
+  .gallery-image img { object-fit: cover; object-position: center; }
+}
+
 @media (min-width: 49rem) and (pointer: fine) {
   .product-catalog-background { display: block; }
   .product-backdrop, .product-route-loading {
