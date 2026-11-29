@@ -21,6 +21,44 @@ type CatalogCollection = { slug: string; name: string };
 type Catalog = { products: Product[]; collections: CatalogCollection[] };
 const fallbackCatalog = { products, collections: fallbackCollections };
 
+function catalogProductType(product: Product): string {
+  const subtitle = product.subtitle.split("·")[0].toLocaleLowerCase("ru");
+  const name = product.name.toLocaleLowerCase("ru");
+  const words = (value: string) => value.match(/[а-яё]+/gu) ?? [];
+  const labels: Record<string, string> = {
+    "брелок": "Брелок",
+    "брелоки": "Брелок",
+    "брошь": "Брошь",
+    "броши": "Брошь",
+    "статуэтка": "Статуэтка",
+    "статуэтки": "Статуэтка",
+    "серьги": "Серьги",
+    "серьга": "Серьги",
+    "пуссеты": "Пуссеты",
+    "амулет": "Амулет",
+    "подвеска": "Подвеска",
+    "подвески": "Подвеска",
+    "браслет": "Браслет",
+    "браслеты": "Браслеты",
+    "закладка": "Закладка",
+    "сувенир": "Сувенир",
+  };
+  for (const value of [subtitle, name]) {
+    const matches = [...new Set(words(value).map((word) => labels[word]).filter(Boolean))];
+    if (matches.length === 1) return matches[0];
+    if (matches.length > 1) return "Аксессуар";
+  }
+  const categories: Record<string, string> = {
+    "Серьги": "Серьги",
+    "Подвески": "Подвеска",
+    "Броши": "Брошь",
+    "Браслеты": "Браслет",
+    "Сувениры": "Сувенир",
+    "Для бизнеса": "Сувенир",
+  };
+  return categories[product.category] ?? "Изделие";
+}
+
 function belongsTo(product: Product, collection: CatalogCollection) {
   if (product.collectionSlug) return product.collectionSlug === collection.slug;
   return product.collection === collection.name || product.collection.startsWith(`${collection.name} ·`);
@@ -183,7 +221,7 @@ function CatalogContent() {
                 {name && <h2>{name}</h2>}
                 <div className={`catalog-grid catalog-grid--${layout === "grid" ? "uniform" : "editorial"}`}>
                   {items.map((product, index) => (
-                    <ProductCard key={product.slug} product={product} priority={groupIndex === 0 && index < 2} quickAdd catalogQuery={productQuery.toString()} />
+                    <ProductCard key={product.slug} product={{ ...product, subtitle: catalogProductType(product) }} priority={groupIndex === 0 && index < 2} quickAdd catalogQuery={productQuery.toString()} />
                   ))}
                 </div>
               </div>
