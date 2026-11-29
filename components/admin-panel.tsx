@@ -377,8 +377,8 @@ export function AdminPanel() {
         <div className="admin-masthead-top">
           <div className="admin-wordmark"><span className="admin-brand-mark" role="img" aria-label="JE TIKI"><BrandLogo className="admin-brand-logo" /></span><span>Управление магазином</span></div>
           <div className="admin-top-actions">
-            <Link href="/" target="_blank" rel="noopener noreferrer">На сайт ↗</Link>
-            <button type="button" className="text-button" disabled={busy} onClick={async () => { await supabase?.auth.signOut(); setAuthState("login"); }}>Выйти</button>
+            <Link className="admin-top-button" href="/" target="_blank" rel="noopener noreferrer">На сайт</Link>
+            <button type="button" className="admin-top-button" disabled={busy} onClick={async () => { await supabase?.auth.signOut(); setAuthState("login"); }}>Выйти</button>
           </div>
         </div>
         <nav className="category-filter admin-navigation" aria-label="Разделы панели">
