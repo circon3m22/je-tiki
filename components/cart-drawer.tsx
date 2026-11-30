@@ -20,6 +20,15 @@ import { mapSupabaseProduct } from "@/lib/supabase-product";
 import { useModalFocus } from "@/lib/use-modal-focus";
 import { usePresence } from "@/lib/use-presence";
 
+const orderDocuments = ["offer", "privacy", "personal-data", "returns"];
+
+type CartVerification = {
+  slugKey: string;
+  retry: number;
+  products: Product[] | null;
+  legalDocumentsPublished: boolean;
+};
+
 export function CartDrawer() {
   const router = useRouter();
   const supabase = getSupabaseBrowserClient();
@@ -28,11 +37,8 @@ export function CartDrawer() {
   const [checkout, setCheckout] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  const [catalogProducts, setCatalogProducts] = useState<Product[]>(supabase ? [] : products);
-  const [catalogReady, setCatalogReady] = useState(!supabase);
-  const [checkingCheckout, setCheckingCheckout] = useState(false);
   const [checkoutRetry, setCheckoutRetry] = useState(0);
-  const [legalDocumentsPublished, setLegalDocumentsPublished] = useState(false);
+  const [verification, setVerification] = useState<CartVerification | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const checkoutRef = useRef<HTMLFormElement>(null);
@@ -43,6 +49,12 @@ export function CartDrawer() {
   }, [closeCart]);
 
   useModalFocus({ active: present, containerRef: dialogRef, onClose: dismissCart });
+
+  const slugKey = lines.map(({ slug }) => slug).sort().join(",");
+  const currentVerification = verification?.slugKey === slugKey && verification.retry === checkoutRetry ? verification : null;
+  const catalogProducts = supabase ? currentVerification?.products ?? [] : products;
+  const catalogReady = !supabase || currentVerification?.products != null;
+  const checkingCheckout = Boolean(supabase && isOpen && slugKey && !currentVerification);
 
   const items = lines.flatMap((line) => {
     const product = catalogProducts.find((item) => item.slug === line.slug);
@@ -59,26 +71,34 @@ export function CartDrawer() {
   const checkoutBlocked = missingLines.length > 0 || items.some(({ product, quantity }) => (
     !product.orderable || (product.stock > 0 && quantity > product.stock)
   ));
-  const checkoutAvailable = Boolean(supabase) && catalogReady && legalDocumentsPublished && !checkingCheckout;
+  const checkoutAvailable = Boolean(supabase && catalogReady && currentVerification?.legalDocumentsPublished);
 
   useEffect(() => {
-    if (!supabase || !isOpen) return;
-    let active = true;
-    setCheckingCheckout(true);
+    if (!supabase || !isOpen || !slugKey) {
+      setVerification(null);
+      return;
+    }
+    const controller = new AbortController();
     void (async () => {
       const [productResult, legalResult] = await Promise.all([
-        supabase.from("products").select("slug,name,subtitle,description,price,orderable,stock_quantity,material,wood_type,metal,dimensions,care,categories(name),product_images(storage_path,external_url,sort_order)").eq("status", "published"),
-        supabase.from("legal_documents").select("slug").eq("published", true).in("slug", ["offer", "privacy", "personal-data", "returns"]),
+        supabase.from("products").select("slug,name,subtitle,price,orderable,stock_quantity,product_images(storage_path,external_url,sort_order)")
+          .eq("status", "published").in("slug", slugKey.split(","))
+          .order("sort_order", { referencedTable: "product_images" }).limit(1, { referencedTable: "product_images" })
+          .abortSignal(controller.signal),
+        supabase.from("legal_documents").select("slug").eq("published", true)
+          .in("slug", orderDocuments).abortSignal(controller.signal),
       ]);
-      if (!active) return;
-      if (productResult.data) setCatalogProducts(productResult.data.map((row) => mapSupabaseProduct(row, products.find((item) => item.slug === row.slug))));
+      if (controller.signal.aborted) return;
       const publishedSlugs = new Set((legalResult.data ?? []).map((document) => document.slug));
-      setLegalDocumentsPublished(["offer", "privacy", "personal-data", "returns"].every((slug) => publishedSlugs.has(slug)));
-      setCatalogReady(Boolean(productResult.data));
-      setCheckingCheckout(false);
+      setVerification({
+        slugKey,
+        retry: checkoutRetry,
+        products: productResult.data?.map((row) => mapSupabaseProduct(row, products.find((item) => item.slug === row.slug))) ?? null,
+        legalDocumentsPublished: orderDocuments.every((slug) => publishedSlugs.has(slug)),
+      });
     })();
-    return () => { active = false; };
-  }, [checkoutRetry, isOpen, supabase]);
+    return () => controller.abort();
+  }, [checkoutRetry, isOpen, slugKey, supabase]);
 
   useEffect(() => {
     if (!present) { setCheckout(false); setSubmitError(""); }

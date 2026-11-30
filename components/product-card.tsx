@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { useCart } from "@/components/cart-provider";
 import { productHref } from "@/lib/product-link";
 import { formatPrice } from "@/lib/money";
@@ -23,7 +24,15 @@ export function ProductCard({
 }) {
   const { addItem } = useCart();
   const href = productHref(product.slug, catalogQuery);
-  const hasAlternateImage = Boolean(product.images[1] && product.images[1] !== product.image);
+  const alternateImage = product.images[1] !== product.image ? product.images[1] : undefined;
+  const [requestedImage, setRequestedImage] = useState<string>();
+  const [loadedImage, setLoadedImage] = useState<string>();
+  const alternateReady = alternateImage && loadedImage === alternateImage;
+
+  function requestAlternate() {
+    if (alternateImage) setRequestedImage(alternateImage);
+  }
+
   function openProduct(event: { preventDefault: () => void }) {
     if (!window.matchMedia("(min-width: 49rem) and (pointer: fine)").matches) return;
     event.preventDefault();
@@ -38,7 +47,13 @@ export function ProductCard({
         <Link
           href={href}
           onNavigate={openProduct}
-          className={`product-image-link${hasAlternateImage ? " product-image-link--alternate" : ""}`}
+          className={`product-image-link${alternateReady ? " product-image-link--alternate" : ""}`}
+          onPointerEnter={(event) => {
+            if (event.pointerType === "mouse") requestAlternate();
+          }}
+          onFocus={(event) => {
+            if (event.currentTarget.matches(":focus-visible")) requestAlternate();
+          }}
           tabIndex={duplicate ? -1 : undefined}
           onMouseDown={duplicate ? (event) => event.preventDefault() : undefined}
         >
@@ -53,13 +68,15 @@ export function ProductCard({
                 sizes="(max-width: 720px) 50vw, (max-width: 1100px) 44vw, 32vw"
                 priority={priority}
               />
-              {hasAlternateImage && (
+              {alternateImage && requestedImage === alternateImage && (
                 <Image
                   className="product-image product-image--secondary"
-                  src={product.images[1]}
+                  src={alternateImage}
                   alt=""
                   fill
                   sizes="(max-width: 720px) 50vw, (max-width: 1100px) 44vw, 32vw"
+                  loading="eager"
+                  onLoad={() => setLoadedImage(alternateImage)}
                 />
               )}
             </>

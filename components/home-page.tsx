@@ -9,7 +9,7 @@ import { useSiteContent } from "@/components/site-content-provider";
 import { ProductCard } from "@/components/product-card";
 import { heroImage, products, silverImage, woodImage } from "@/lib/products";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
-import { mapSupabaseProduct } from "@/lib/supabase-product";
+import { mapSupabaseProduct, productCardColumns } from "@/lib/supabase-product";
 import { storefrontStorageKey } from "@/lib/site-content";
 import { assetPath, storefrontImageUrl } from "@/lib/asset-path";
 
@@ -64,7 +64,8 @@ export function HomePage() {
       const current = ++request;
       const [collectionResult, productResult] = await Promise.all([
         client.from("collections").select("id,slug,name,description,hero_image_url,sort_order").eq("published", true).order("sort_order").order("slug"),
-        client.from("products").select("slug,name,subtitle,description,price,orderable,featured,stock_quantity,material,wood_type,metal,dimensions,care,collection_id,categories(name),collections:collections!products_collection_id_fkey(slug,name),product_images(storage_path,external_url,sort_order)").eq("status", "published").order("slug"),
+        client.from("products").select(`${productCardColumns},featured,collection_id`).eq("status", "published").order("slug")
+          .order("sort_order", { referencedTable: "product_images" }).limit(2, { referencedTable: "product_images" }),
       ]);
       if (!active || current !== request) return;
       if (collectionResult.error || productResult.error) {
@@ -106,14 +107,20 @@ export function HomePage() {
   return (
     <main id="main-content" className={hero ? undefined : "home-without-hero"}>
       {hero && <section className="hero">
-        <Image
-          src={assetPath("/images/je-tiki/amur-hero-new.webp")}
-          alt="Амур под облачным небом"
-          fill
-          priority
-          sizes="100vw"
-          className="hero-image hero-image--parallax"
-        />
+        <picture className="hero-picture">
+          <source
+            media="(max-width: 480px) and (min-height: 600px) and (orientation: portrait)"
+            srcSet={assetPath("/images/je-tiki/amur-hero-portrait.webp")}
+          />
+          <Image
+            src={assetPath("/images/je-tiki/amur-hero-new.webp")}
+            alt="Амур под облачным небом"
+            fill
+            loading="eager"
+            fetchPriority="high"
+            className="hero-image hero-image--parallax"
+          />
+        </picture>
         <div className="hero-shade" />
         <div className="hero-copy hero-copy--centered">
           {hero.eyebrow && <p className="eyebrow light">{hero.eyebrow}</p>}

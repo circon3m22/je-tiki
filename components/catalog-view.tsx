@@ -7,7 +7,7 @@ import { products } from "@/lib/products";
 import type { Product } from "@/lib/types";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { storefrontStorageKey } from "@/lib/site-content";
-import { mapSupabaseProduct } from "@/lib/supabase-product";
+import { mapSupabaseProduct, productCardColumns } from "@/lib/supabase-product";
 
 const categoryOrder = ["Серьги", "Подвески", "Броши", "Браслеты", "Сувениры", "Для бизнеса"];
 const byName = new Intl.Collator("ru");
@@ -129,7 +129,8 @@ function CatalogContent() {
       const current = ++request;
       setRefreshing(true);
       const [productResult, collectionResult] = await Promise.all([
-        client.from("products").select("slug,name,subtitle,description,price,orderable,stock_quantity,material,wood_type,metal,dimensions,care,categories(name),collections:collections!products_collection_id_fkey(slug,name),product_images(storage_path,external_url,sort_order)").eq("status", "published").order("slug"),
+        client.from("products").select(productCardColumns).eq("status", "published").order("slug")
+          .order("sort_order", { referencedTable: "product_images" }).limit(2, { referencedTable: "product_images" }),
         client.from("collections").select("slug,name").eq("published", true).order("sort_order").order("slug"),
       ]);
       if (!active || current !== request) return;

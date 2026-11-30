@@ -1,6 +1,8 @@
 import { storefrontImageUrl } from "@/lib/asset-path";
 import type { Product } from "@/lib/types";
 
+export const productCardColumns = "slug,name,subtitle,price,orderable,stock_quantity,categories(name),collections:collections!products_collection_id_fkey(slug,name),product_images(storage_path,external_url,sort_order)";
+
 type ProductRecord = {
   slug: string; name: string; subtitle?: string | null; description?: string | null; price: number;
   orderable: boolean; stock_quantity: number; material?: string | null; wood_type?: string | null;
