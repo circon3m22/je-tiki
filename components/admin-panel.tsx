@@ -37,6 +37,20 @@ const nav: Array<{ label: string; items: Array<{ id: Section; label: string }> }
   { label: "Витрина", items: [{ id: "content", label: "Блоки сайта" }, { id: "documents", label: "Документы" }] },
 ];
 
+const sectionIcons: Record<Section, string> = {
+  dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  orders: "M5 6h14l2 15H3z M9 9V5a3 3 0 0 1 6 0v4",
+  products: "m12 2 9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M8 5l9 5",
+  collections: "m12 2 10 5-10 5L2 7z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  categories: "M3 3h9l10 10-9 9L3 12z M9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
+  content: "M2 4h20v16H2z M2 9h20 M9 9v11",
+  documents: "M5 2h10l4 4v16H5z M14 2v5h5 M9 12h6 M9 16h6",
+};
+
+function isNewOrder(status: string) {
+  return ["new", "awaiting_payment", "paid"].includes(status);
+}
+
 const contentBlockTitles: Record<SiteContentKey, string> = {
   hero: "Первый экран",
   home_intro: "Вступление о бренде",
@@ -84,6 +98,7 @@ const shippingStatusOptions = [
 export function AdminPanel() {
   const supabase = getSupabaseBrowserClient("admin");
   const [authState, setAuthState] = useState<"loading" | "login" | "ready">("loading");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [section, setSection] = useState<Section>("dashboard");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -307,10 +322,10 @@ export function AdminPanel() {
   }
 
   const stats = useMemo(() => ({
-    newOrders: orders.filter((order) => ["new", "awaiting_payment", "paid"].includes(order.status)).length,
+    newOrders: orders.filter((order) => isNewOrder(order.status)).length,
     revenue: orders.filter((order) => order.payment_status === "paid").reduce((sum, order) => sum + order.total, 0),
     published: products.filter((product) => product.status === "published").length,
-    lowStock: products.filter((product) => product.stock_quantity <= 2).length,
+    lowStock: products.filter((product) => product.stock_quantity > 0 && product.stock_quantity <= 2).length,
   }), [orders, products]);
   const closedOrderStatuses = ["completed", "cancelled", "refunded"];
   const activeOrders = orders.filter((order) => !closedOrderStatuses.includes(order.status));
@@ -325,7 +340,7 @@ export function AdminPanel() {
   const filteredOrders = orders.filter((order) => (
     orderFilter === "all" ||
     (orderFilter === "active" && !closedOrderStatuses.includes(order.status)) ||
-    (orderFilter === "new" && order.status === "new") ||
+    (orderFilter === "new" && isNewOrder(order.status)) ||
     (orderFilter === "closed" && closedOrderStatuses.includes(order.status))
   ) && (!orderQuery ||
     [order.order_number, order.customer_name, order.customer_phone].some((value) => (value ?? "").toLocaleLowerCase("ru").includes(orderQuery)) ||
@@ -348,6 +363,8 @@ export function AdminPanel() {
 
   function changeSection(next: Section) {
     setSection(next);
+    setMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: "instant" });
     setError("");
     setMessage("");
   }
@@ -381,12 +398,23 @@ export function AdminPanel() {
             <button type="button" className="admin-top-button" disabled={busy} onClick={async () => { await supabase?.auth.signOut(); setAuthState("login"); }}>Выйти</button>
           </div>
         </div>
-        <nav className="category-filter admin-navigation" aria-label="Разделы панели">
-          {nav.flatMap((group) => group.items).map((item) => (
-            <button type="button" key={item.id} aria-current={section === item.id ? "page" : undefined}
-              aria-pressed={section === item.id} disabled={busy} onClick={() => changeSection(item.id)}>
-              {item.label}{item.id === "orders" && stats.newOrders > 0 && <span className="admin-nav-count">{stats.newOrders}</span>}
-            </button>
+        <button className="admin-menu-toggle" type="button" aria-controls="admin-menu" aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(!menuOpen)}>Разделы управления <span aria-hidden="true">{menuOpen ? "−" : "+"}</span></button>
+        <nav className="admin-menu" id="admin-menu" data-open={menuOpen} aria-label="Разделы панели">
+          {nav.map((group) => (
+            <div key={group.label}>
+              <h2>{group.label}</h2>
+              {group.items.map((item) => (
+                <button type="button" key={item.id} aria-current={section === item.id ? "page" : undefined}
+                  disabled={busy} onClick={() => changeSection(item.id)}>
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                    <path d={sectionIcons[item.id]} />
+                  </svg>
+                  {item.label}{item.id === "orders" && stats.newOrders > 0 && <span className="admin-nav-count" aria-label="Новые заказы">{stats.newOrders}</span>}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
       </header>
@@ -406,10 +434,12 @@ export function AdminPanel() {
             <button type="button" className="secondary-button" disabled={busy} onClick={() => { setOrderFilter("active"); setOrderSearch(""); changeSection("orders"); }}>Заказы в работе · {activeOrders.length}</button>
           </div>
           <div className="admin-stats">
-            <article><span>Заказы в работе</span><strong>{activeOrders.length}</strong></article>
+            <button type="button" disabled={busy} onClick={() => { setOrderFilter("new"); setOrderSearch(""); changeSection("orders"); }}>
+              <span>Новые заказы</span><strong>{stats.newOrders}</strong>
+            </button>
             <article><span>Оплачено</span><strong>{money(stats.revenue)}</strong></article>
             <article><span>Опубликовано</span><strong>{stats.published}</strong></article>
-            <article><span>Остаток ≤ 2</span><strong>{stats.lowStock}</strong></article>
+            <article><span>Осталось 1–2 шт.</span><strong>{stats.lowStock}</strong></article>
           </div>
           <div className="admin-section-heading"><h3>Последние заказы</h3><button className="text-button" onClick={() => { setOrderFilter("all"); setOrderSearch(""); changeSection("orders"); }}>Все заказы</button></div>
           <OrderList orders={orders.slice(0, 5)} onSave={async (order) => run(() => supabase!.from("orders").update({ status: order.status, payment_status: order.payment_status, shipping_status: order.shipping_status, tracking_number: order.tracking_number, tracking_url: order.tracking_url }).eq("id", order.id), "Заказ обновлён.")} busy={busy} />
@@ -742,7 +772,7 @@ function LabeledSelect({ label, value, options, onChange }: { label: string; val
 
 function OrderStatusBadge({ status }: { status: string }) {
   const label = orderStatusOptions.find((option) => option.value === status)?.label ?? "Статус не указан";
-  const tone = ["new", "awaiting_payment", "paid"].includes(status) ? "waiting"
+  const tone = isNewOrder(status) ? "waiting"
     : status === "forming" ? "forming"
     : ["pickup_point_contact", "ready_to_ship"].includes(status) ? "pickup"
     : status === "shipped" ? "shipping"

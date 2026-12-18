@@ -42,9 +42,17 @@ const collectionFallbacks: HomeCollection[] = [
     products: products.filter((product) => product.collection === "На Пути"),
   },
 ];
-const featuredFallbacks = products.filter((product) => product.orderable).slice(0, 5);
+const featuredFallbacks = products.filter((product) => product.orderable).slice(0, 4);
+
+const photos = [
+  { image: "spiral-on-model.jpg", caption: "Серьги «Спираль»", category: "Серьги" },
+  { image: "brooch-bird-on-model.webp", caption: "Брошь «Птица»", category: "Броши" },
+  { image: "seven-guardians.jpg", caption: "Сэвэны-хранители", category: "Сувениры" },
+];
 
 export function HomePage() {
+  const [slide, setSlide] = useState(0);
+  const photo = photos[slide];
   const hero = useSiteContent("hero");
   const intro = useSiteContent("home_intro");
   const about = useSiteContent("about");
@@ -78,7 +86,7 @@ export function HomePage() {
         product: mapSupabaseProduct(row, products.find((product) => product.slug === row.slug)),
       }));
       const publishedCollections = new Set(collectionResult.data.map(({ id }) => id));
-      setLiveFeatured(mappedProducts.filter((item) => item.featured && publishedCollections.has(item.collectionId)).map((item) => item.product).slice(0, 5));
+      setLiveFeatured(mappedProducts.filter((item) => item.featured && publishedCollections.has(item.collectionId)).map((item) => item.product).slice(0, 4));
       setLiveCollections(collectionResult.data.map((collection) => ({
         id: collection.id,
         slug: collection.slug,
@@ -105,23 +113,57 @@ export function HomePage() {
   }, [retry, supabase]);
   return (
     <main id="main-content" className={hero ? undefined : "home-without-hero"}>
-      {hero && <section className="hero">
-        <Image
-          src={assetPath("/images/je-tiki/amur-hero-new.webp")}
-          alt="Амур под облачным небом"
-          fill
-          priority
-          sizes="100vw"
-          className="hero-image hero-image--parallax"
-        />
-        <div className="hero-shade" />
-        <div className="hero-copy hero-copy--centered">
-          {hero.eyebrow && <p className="eyebrow light">{hero.eyebrow}</p>}
-          <h1 className="hero-tagline">{hero.title || "JE TIKI"}</h1>
-          {hero.intro && <p className="hero-intro">{hero.intro}</p>}
-          {hero.cta && <Link className="hero-link" href="/catalog">
+      {hero && <section className="shop-hero" aria-label="Украшения JE TIKI">
+        <div className="shop-photo">
+          <Image key={photo.image} src={assetPath("/images/je-tiki/" + photo.image)}
+            alt={photo.caption} fill priority sizes="(max-width: 760px) 100vw, 60vw" />
+        </div>
+        <div className="shop-copy">
+          {hero.eyebrow && <p className="eyebrow">{hero.eyebrow}</p>}
+          <h1>{hero.title || "JE TIKI"}</h1>
+          {hero.intro && <p className="shop-intro">{hero.intro}</p>}
+          {hero.cta && <Link className="shop-cta" href="/catalog">
             {hero.cta} <ArrowIcon className="arrow-icon" />
           </Link>}
+        </div>
+        <div className="photo-controls">
+          <Link aria-live="polite" href={{ pathname: "/catalog", query: { category: photo.category } }}>{photo.caption}</Link>
+          <button type="button" aria-label="Предыдущее фото" onClick={() => setSlide((slide + photos.length - 1) % photos.length)}><ArrowIcon /></button>
+          <button type="button" aria-label="Следующее фото" onClick={() => setSlide((slide + 1) % photos.length)}><ArrowIcon /></button>
+        </div>
+      </section>}
+
+      {catalogState !== "ready" && <div className="section-shell home-catalog-status">
+        <p role="status">{catalogState === "loading" ? "Загружаем коллекции…" : "Не удалось загрузить коллекции."}</p>
+        {catalogState === "error" && <button type="button" className="secondary-button" onClick={() => {
+          setCatalogState("loading");
+          setRetry((value) => value + 1);
+        }}>Повторить</button>}
+      </div>}
+
+      {liveFeatured.length > 0 && <section className="featured section-shell" aria-labelledby="featured-title">
+        <div className="section-heading" data-reveal>
+          <div>
+            <h2 id="featured-title">Выбор мастерской</h2>
+          </div>
+          <Link className="text-link" href="/catalog">Весь каталог <ArrowIcon className="arrow-icon" /></Link>
+        </div>
+        <div className="featured-grid">
+          {liveFeatured.map((product) => (
+            <ProductCard key={product.slug} product={product} quickAdd />
+          ))}
+        </div>
+      </section>}
+
+      <div id="collections" />
+      {liveCollections.length > 0 && <section className="collection-stories" aria-labelledby="collections-title">
+        <div className="collection-heading section-shell" data-reveal>
+          <h2 id="collections-title">Коллекции</h2>
+        </div>
+        <div className="collection-list">
+          {liveCollections.map((collection, index) => (
+            <CollectionShowcase collection={collection} index={index} key={collection.id} />
+          ))}
         </div>
       </section>}
 
@@ -134,39 +176,6 @@ export function HomePage() {
             {intro.paragraph2 && <p>{intro.paragraph2}</p>}
             {about && <Link className="text-link" href="#about">Знакомство с мастерской <ArrowIcon className="arrow-icon" /></Link>}
           </div>
-        </div>
-      </section>}
-
-      {catalogState !== "ready" && <div className="section-shell home-catalog-status">
-        <p role="status">{catalogState === "loading" ? "Загружаем коллекции…" : "Не удалось загрузить коллекции."}</p>
-        {catalogState === "error" && <button type="button" className="secondary-button" onClick={() => {
-          setCatalogState("loading");
-          setRetry((value) => value + 1);
-        }}>Повторить</button>}
-      </div>}
-
-      {liveCollections.length > 0 && <section className="collection-stories" aria-labelledby="collections-title">
-        <div className="collection-heading section-shell" data-reveal>
-          <h2 id="collections-title">Коллекции</h2>
-        </div>
-        <div className="collection-list">
-          {liveCollections.map((collection, index) => (
-            <CollectionShowcase collection={collection} index={index} key={collection.id} />
-          ))}
-        </div>
-      </section>}
-
-      {liveFeatured.length > 0 && <section className="featured section-shell" aria-labelledby="featured-title">
-        <div className="section-heading" data-reveal>
-          <div>
-            <h2 id="featured-title">Предметы</h2>
-          </div>
-          <Link className="text-link" href="/catalog">Весь каталог <ArrowIcon className="arrow-icon" /></Link>
-        </div>
-        <div className="featured-grid">
-          {liveFeatured.map((product) => (
-            <ProductCard key={product.slug} product={product} />
-          ))}
         </div>
       </section>}
 

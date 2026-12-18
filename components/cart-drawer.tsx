@@ -1,6 +1,6 @@
 "use client";
 
-import { FunctionsHttpError } from "@supabase/supabase-js";
+import { FunctionsFetchError, FunctionsHttpError } from "@supabase/supabase-js";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -64,12 +64,15 @@ export function CartDrawer() {
   useEffect(() => {
     if (!supabase || !isOpen) return;
     let active = true;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
     setCheckingCheckout(true);
     void (async () => {
       const [productResult, legalResult] = await Promise.all([
-        supabase.from("products").select("slug,name,subtitle,description,price,orderable,stock_quantity,material,wood_type,metal,dimensions,care,categories(name),product_images(storage_path,external_url,sort_order)").eq("status", "published"),
-        supabase.from("legal_documents").select("slug").eq("published", true).in("slug", ["offer", "privacy", "personal-data", "returns"]),
+        supabase.from("products").select("slug,name,subtitle,description,price,orderable,stock_quantity,material,wood_type,metal,dimensions,care,categories(name),product_images(storage_path,external_url,sort_order)").eq("status", "published").abortSignal(controller.signal),
+        supabase.from("legal_documents").select("slug").eq("published", true).in("slug", ["offer", "privacy", "personal-data", "returns"]).abortSignal(controller.signal),
       ]);
+      window.clearTimeout(timeout);
       if (!active) return;
       if (productResult.data) setCatalogProducts(productResult.data.map((row) => mapSupabaseProduct(row, products.find((item) => item.slug === row.slug))));
       const publishedSlugs = new Set((legalResult.data ?? []).map((document) => document.slug));
@@ -77,7 +80,11 @@ export function CartDrawer() {
       setCatalogReady(Boolean(productResult.data));
       setCheckingCheckout(false);
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [checkoutRetry, isOpen, supabase]);
 
   useEffect(() => {
@@ -97,6 +104,12 @@ export function CartDrawer() {
   }, [checkout, isOpen]);
 
   if (!present) return null;
+
+  const retryCheck = supabase && !checkingCheckout && !checkoutAvailable && (
+    <button className="text-button" type="button" onClick={() => setCheckoutRetry((value) => value + 1)}>
+      Проверить ещё раз
+    </button>
+  );
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -134,6 +147,7 @@ export function CartDrawer() {
       }
       await prepareCheckout();
       const result = await supabase.functions.invoke("create-order", {
+        timeout: 30000,
         body: { ...body, checkout_request_id: checkoutAttempt.current.id },
       });
       data = result.data as OrderResponse | null;
@@ -148,9 +162,22 @@ export function CartDrawer() {
     submittingRef.current = false;
     setSubmitting(false);
     if (error || !data?.order_number) {
+      const status = error instanceof FunctionsHttpError ? error.context.status :
+        error && typeof error === "object" && "status" in error ? error.status : null;
       const code = data?.error ?? (error instanceof Error ? error.message : undefined);
+      if (error instanceof FunctionsFetchError) {
+        setSubmitError("Нет ответа от магазина. Проверьте соединение и повторите отправку без изменения данных, чтобы избежать дубля.");
+        return;
+      }
+      if (status === 429 || status === 401) {
+        setSubmitError(status === 429
+          ? "Слишком много попыток. Подождите несколько минут и повторите заказ."
+          : "Сеанс истёк. Обновите страницу и повторите оформление. Товары останутся в корзине.");
+        return;
+      }
       const cartChanged = code === "empty_cart" || code === "stock_changed" || code === "cart_changed";
       if (cartChanged || code === "price_changed" || code === "legal_documents_unavailable") {
+        setCheckingCheckout(true);
         setCheckoutRetry((value) => value + 1);
       }
       setSubmitError(
@@ -268,6 +295,7 @@ export function CartDrawer() {
                     {checkingCheckout ? "Проверяем наличие и условия заказа…" : "Оформление заказов временно недоступно. Корзина сохранится на этом устройстве."}
                   </p>
                 )}
+                {retryCheck}
                 {checkoutAvailable && checkoutBlocked && (
                   <p id="checkout-blocked" className="checkout-unavailable" role="status">
                     Проверьте доступность и количество товаров перед оформлением.
@@ -331,6 +359,7 @@ export function CartDrawer() {
               <p>После заказа мы свяжемся с вами и согласуем удобный пункт выдачи.</p>
             </div>
             <p className="form-error" role="alert">{submitError}</p>
+            {retryCheck}
             <div className="checkout-actions">
               <button className="secondary-button" type="button" disabled={submitting} onClick={() => setCheckout(false)}>Назад к корзине</button>
               <button className="primary-button" type="submit" disabled={submitting || !checkoutAvailable || checkoutBlocked}>
